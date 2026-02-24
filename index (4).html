@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SentientAxis — Intelligence at the Core</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Mono:wght@300;400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --black: #050508;
+    --white: #F2F0EB;
+    --acid: #C8FF00;
+    --blue: #0066FF;
+    --dim: #1A1A24;
+    --muted: #5A5A6E;
+    --border: rgba(255,255,255,0.07);
+    --glow: rgba(200,255,0,0.15);
+  }
+
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--black);
+    color: var(--white);
+    font-family: 'DM Mono', monospace;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* ─── CUSTOM CURSOR ─── */
+  #cursor {
+    position: fixed; width: 12px; height: 12px;
+    background: var(--acid); border-radius: 50%;
+    pointer-events: none; z-index: 9999;
+    transform: translate(-50%,-50%);
+    transition: transform 0.1s, width 0.3s, height 0.3s, background 0.3s;
+    mix-blend-mode: difference;
+  }
+  #cursor-ring {
+    position: fixed; width: 40px; height: 40px;
+    border: 1px solid rgba(200,255,0,0.5);
+    border-radius: 50%; pointer-events: none;
+    z-index: 9998; transform: translate(-50%,-50%);
+    transition: all 0.15s ease; mix-blend-mode: difference;
+  }
+  body:has(a:hover) #cursor, body:has(button:hover) #cursor { width: 24px; height: 24px; }
+
+  /* ─── LOADER ─── */
+  #loader {
+    position: fixed; inset: 0; z-index: 9000;
+    background: var(--black);
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 24px;
+  }
+  .loader-logo {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(32px, 5vw, 64px);
+    font-weight: 800;
+    letter-spacing: -2px;
+    overflow: hidden;
+    display: flex;
+  }
+  .loader-char {
+    display: inline-block;
+    transform: translateY(100%);
+    animation: charReveal 0.6s cubic-bezier(0.22,1,0.36,1) forwards;
+  }
+  .loader-bar-wrap {
+    width: 200px; height: 1px;
+    background: rgba(255,255,255,0.1);
+    position: relative; overflow: hidden;
+  }
+  .loader-bar {
+    position: absolute; inset: 0;
+    background: var(--acid);
+    transform: scaleX(0); transform-origin: left;
+    animation: loadBar 1.8s cubic-bezier(0.4,0,0.2,1) forwards;
+    animation-delay: 0.8s;
+  }
+  .loader-count {
+    font-size: 11px; letter-spacing: 4px;
+    color: var(--muted); font-family: 'DM Mono', monospace;
+    animation: countUp 1.8s steps(100,end) forwards;
+    animation-delay: 0.8s;
+  }
+  @keyframes charReveal { to { transform: translateY(0); } }
+  @keyframes loadBar { to { transform: scaleX(1); } }
+  @keyframes countUp {
+    0% { content: '000'; } 100% {}
+  }
+  #loader.done {
+    animation: loaderOut 0.8s cubic-bezier(0.76,0,0.24,1) forwards;
+  }
+  @keyframes loaderOut {
+    to { transform: translateY(-100%); opacity: 0; pointer-events: none; }
+  }
+
+  /* ─── NOISE OVERLAY ─── */
+  #noise {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    animation: grain 0.5s steps(2) infinite;
+  }
+  @keyframes grain {
+    0%,100% { transform: translate(0,0); }
+    10% { transform: translate(-2%,-3%); }
+    30% { transform: translate(3%,2%); }
+    50% { transform: translate(-1%,4%); }
+    70% { transform: translate(4%,-1%); }
+    90% { transform: translate(-3%,3%); }
+  }
+
+  /* ─── NAV ─── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 24px 48px;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.3s, background 0.3s, backdrop-filter 0.3s;
+    transform: translateY(-100%);
+    animation: navIn 0.8s cubic-bezier(0.22,1,0.36,1) forwards;
+    animation-delay: 2.8s;
+  }
+  nav.scrolled {
+    border-color: var(--border);
+    background: rgba(5,5,8,0.8);
+    backdrop-filter: blur(20px);
+  }
+  @keyframes navIn { to { transform: translateY(0); } }
+  .nav-logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 18px;
+    letter-spacing: -0.5px;
+    text-decoration: none; color: var(--white);
+  }
+  .nav-logo span { color: var(--acid); }
+  .nav-links { display: flex; gap: 40px; align-items: center; }
+  .nav-links a {
+    color: var(--muted); text-decoration: none;
+    font-size: 11px; letter-spacing: 2px;
+    text-transform: uppercase; transition: color 0.2s;
+    position: relative;
+  }
+  .nav-links a::after {
+    content: ''; position: absolute; bottom: -2px; left: 0;
+    width: 0; height: 1px; background: var(--acid);
+    transition: width 0.3s;
+  }
+  .nav-links a:hover { color: var(--white); }
+  .nav-links a:hover::after { width: 100%; }
+  .nav-cta {
+    border: 1px solid var(--acid); color: var(--acid) !important;
+    padding: 8px 20px; border-radius: 2px;
+    transition: background 0.2s, color 0.2s !important;
+  }
+  .nav-cta:hover { background: var(--acid); color: var(--black) !important; }
+  .nav-cta:hover::after { display: none !important; }
+
+  /* ─── GRID BG ─── */
+  .grid-bg {
+    position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+  .grid-bg::after {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(0,102,255,0.12), transparent 70%),
+                radial-gradient(ellipse 60% 40% at 80% 80%, rgba(200,255,0,0.06), transparent 60%);
+  }
+
+  /* ─── HERO ─── */
+  #hero {
+    min-height: 100vh; display: flex; align-items: center;
+    padding: 120px 48px 80px;
+    position: relative; overflow: hidden;
+  }
+  .hero-inner { max-width: 1200px; margin: auto; width: 100%; z-index: 2; position: relative; }
+  .hero-tag {
+    display: inline-flex; align-items: center; gap: 8px;
+    border: 1px solid var(--border); padding: 6px 14px;
+    border-radius: 100px; font-size: 10px; letter-spacing: 3px;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 48px;
+    opacity: 0; animation: fadeUp 0.8s forwards; animation-delay: 3s;
+  }
+  .hero-tag .dot {
+    width: 6px; height: 6px; background: var(--acid);
+    border-radius: 50%; animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+  .hero-h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(52px, 8vw, 120px);
+    font-weight: 800; line-height: 0.9;
+    letter-spacing: -4px;
+    margin-bottom: 48px;
+  }
+  .hero-h1 .line {
+    overflow: hidden; display: block;
+  }
+  .hero-h1 .line span {
+    display: block;
+    transform: translateY(110%);
+    animation: lineReveal 0.9s cubic-bezier(0.22,1,0.36,1) forwards;
+  }
+  .hero-h1 .line:nth-child(1) span { animation-delay: 3.1s; }
+  .hero-h1 .line:nth-child(2) span { animation-delay: 3.25s; }
+  .hero-h1 .line:nth-child(3) span { animation-delay: 3.4s; }
+  .hero-h1 .accent { color: var(--acid); font-family: 'Instrument Serif', serif; font-style: italic; }
+  @keyframes lineReveal { to { transform: translateY(0); } }
+  .hero-sub {
+    font-size: 14px; line-height: 1.8; color: var(--muted);
+    max-width: 480px; margin-bottom: 56px;
+    opacity: 0; animation: fadeUp 0.8s forwards; animation-delay: 3.6s;
+  }
+  .hero-actions {
+    display: flex; gap: 16px; align-items: center;
+    opacity: 0; animation: fadeUp 0.8s forwards; animation-delay: 3.8s;
+  }
+  .btn-primary {
+    background: var(--acid); color: var(--black);
+    border: none; padding: 16px 32px;
+    font-family: 'Syne', sans-serif; font-weight: 700;
+    font-size: 13px; letter-spacing: 1px;
+    border-radius: 2px; cursor: none;
+    position: relative; overflow: hidden;
+    transition: transform 0.2s;
+    text-decoration: none; display: inline-block;
+  }
+  .btn-primary::before {
+    content: ''; position: absolute; inset: 0;
+    background: rgba(255,255,255,0.2);
+    transform: translateX(-100%) skewX(-20deg);
+    transition: transform 0.4s;
+  }
+  .btn-primary:hover::before { transform: translateX(150%) skewX(-20deg); }
+  .btn-primary:hover { transform: translateY(-2px); }
+  .btn-ghost {
+    background: none; border: 1px solid var(--border);
+    color: var(--white); padding: 16px 32px;
+    font-family: 'Syne', sans-serif; font-weight: 700;
+    font-size: 13px; letter-spacing: 1px;
+    border-radius: 2px; cursor: none;
+    transition: border-color 0.2s, transform 0.2s;
+    text-decoration: none; display: inline-block;
+  }
+  .btn-ghost:hover { border-color: var(--white); transform: translateY(-2px); }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* FLOATING ORBS */
+  .orb {
+    position: absolute; border-radius: 50%;
+    pointer-events: none; filter: blur(80px);
+    animation: drift 8s ease-in-out infinite;
+  }
+  .orb-1 {
+    width: 500px; height: 500px;
+    background: rgba(0,102,255,0.15);
+    top: -100px; right: -100px;
+    animation-duration: 10s;
+  }
+  .orb-2 {
+    width: 300px; height: 300px;
+    background: rgba(200,255,0,0.08);
+    bottom: 10%; left: -100px;
+    animation-duration: 7s; animation-delay: -3s;
+  }
+  @keyframes drift {
+    0%,100% { transform: translate(0,0) scale(1); }
+    33% { transform: translate(30px,-20px) scale(1.05); }
+    66% { transform: translate(-20px,30px) scale(0.95); }
+  }
+
+  /* HERO SCROLL INDICATOR */
+  .scroll-ind {
+    position: absolute; bottom: 40px; left: 48px;
+    display: flex; align-items: center; gap: 12px;
+    font-size: 10px; letter-spacing: 3px; color: var(--muted);
+    text-transform: uppercase;
+    opacity: 0; animation: fadeUp 0.8s forwards; animation-delay: 4.2s;
+  }
+  .scroll-line {
+    width: 40px; height: 1px; background: var(--muted);
+    position: relative; overflow: hidden;
+  }
+  .scroll-line::after {
+    content: ''; position: absolute; inset: 0;
+    background: var(--acid);
+    transform: translateX(-100%);
+    animation: scrollLine 2s ease-in-out infinite;
+    animation-delay: 4.5s;
+  }
+  @keyframes scrollLine {
+    0% { transform: translateX(-100%); }
+    50%,100% { transform: translateX(100%); }
+  }
+
+  /* COUNTER BAR */
+  .hero-stats {
+    position: absolute; right: 48px; bottom: 40px;
+    display: flex; gap: 40px;
+    opacity: 0; animation: fadeUp 0.8s forwards; animation-delay: 4s;
+  }
+  .stat { text-align: right; }
+  .stat-num {
+    font-family: 'Syne', sans-serif; font-size: 28px;
+    font-weight: 800; display: block;
+    background: linear-gradient(135deg, #fff, var(--acid));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .stat-label { font-size: 10px; letter-spacing: 2px; color: var(--muted); }
+
+  /* ─── MARQUEE ─── */
+  .marquee-wrap {
+    overflow: hidden; border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 0; background: var(--dim);
+    position: relative; z-index: 2;
+  }
+  .marquee-track {
+    display: flex; gap: 60px;
+    animation: marquee 20s linear infinite;
+    width: max-content;
+  }
+  .marquee-track:hover { animation-play-state: paused; }
+  .marquee-item {
+    font-family: 'Syne', sans-serif; font-size: 12px;
+    letter-spacing: 3px; text-transform: uppercase; color: var(--muted);
+    white-space: nowrap; display: flex; align-items: center; gap: 24px;
+  }
+  .marquee-item .sep { color: var(--acid); font-size: 18px; }
+  @keyframes marquee { to { transform: translateX(-50%); } }
+
+  /* ─── SECTIONS COMMON ─── */
+  section { padding: 120px 48px; max-width: 1400px; margin: auto; }
+  .section-label {
+    font-size: 10px; letter-spacing: 4px; text-transform: uppercase;
+    color: var(--acid); margin-bottom: 24px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .section-label::before {
+    content: ''; display: inline-block;
+    width: 24px; height: 1px; background: var(--acid);
+  }
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(36px, 5vw, 72px);
+    font-weight: 800; line-height: 0.95;
+    letter-spacing: -2px; margin-bottom: 80px;
+  }
+
+  /* ─── SERVICES ─── */
+  #services { position: relative; }
+  .services-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
+    background: var(--border);
+  }
+  .service-card {
+    background: var(--black); padding: 48px 40px;
+    position: relative; overflow: hidden;
+    transition: background 0.4s;
+    cursor: none;
+  }
+  .service-card::before {
+    content: ''; position: absolute;
+    inset: 0; background: linear-gradient(135deg, rgba(200,255,0,0.04), transparent);
+    opacity: 0; transition: opacity 0.4s;
+  }
+  .service-card:hover { background: var(--dim); }
+  .service-card:hover::before { opacity: 1; }
+  .service-num {
+    font-size: 10px; letter-spacing: 3px; color: var(--muted);
+    margin-bottom: 32px;
+  }
+  .service-icon {
+    width: 48px; height: 48px; margin-bottom: 28px;
+    position: relative;
+  }
+  .service-icon svg { width: 100%; height: 100%; }
+  .service-title {
+    font-family: 'Syne', sans-serif; font-size: 22px;
+    font-weight: 700; margin-bottom: 16px; letter-spacing: -0.5px;
+  }
+  .service-desc {
+    font-size: 13px; line-height: 1.8;
+    color: var(--muted); margin-bottom: 32px;
+  }
+  .service-arrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 11px; letter-spacing: 2px; color: var(--acid);
+    text-transform: uppercase; text-decoration: none;
+    transition: gap 0.3s;
+  }
+  .service-card:hover .service-arrow { gap: 16px; }
+  .service-card:hover .service-icon svg { animation: iconPulse 0.6s ease; }
+  @keyframes iconPulse {
+    0%,100% { transform: scale(1); }
+    50% { transform: scale(1.1) rotate(5deg); }
+  }
+
+  /* ─── PROCESS ─── */
+  #process { background: var(--dim); max-width: 100%; padding: 120px 0; }
+  #process .inner { max-width: 1400px; margin: auto; padding: 0 48px; }
+  .process-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); margin-top: 80px; }
+  .process-step {
+    background: var(--dim); padding: 48px 36px;
+    position: relative; overflow: hidden;
+  }
+  .step-num {
+    font-family: 'Syne', sans-serif; font-size: 80px;
+    font-weight: 800; letter-spacing: -4px;
+    color: rgba(255,255,255,0.04);
+    position: absolute; top: 16px; right: 24px;
+    line-height: 1;
+  }
+  .step-title {
+    font-family: 'Syne', sans-serif; font-size: 18px;
+    font-weight: 700; margin-bottom: 12px; letter-spacing: -0.3px;
+  }
+  .step-desc { font-size: 12px; line-height: 1.8; color: var(--muted); }
+  .step-bar {
+    width: 32px; height: 2px; background: var(--acid); margin-bottom: 24px;
+    transform: scaleX(0); transform-origin: left;
+    transition: transform 0.6s cubic-bezier(0.22,1,0.36,1);
+  }
+  .process-step.visible .step-bar { transform: scaleX(1); }
+
+  /* ─── ABOUT / PHILOSOPHY ─── */
+  #about { display: grid; grid-template-columns: 1fr 1fr; gap: 100px; align-items: center; }
+  .about-visual {
+    position: relative; height: 500px;
+    border: 1px solid var(--border);
+    border-radius: 4px; overflow: hidden;
+  }
+  .about-visual canvas { width: 100% !important; height: 100% !important; }
+  .about-text .section-title { margin-bottom: 32px; }
+  .about-para { font-size: 14px; line-height: 2; color: var(--muted); margin-bottom: 24px; }
+  .about-para strong { color: var(--white); font-weight: 400; }
+  .about-tags {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-top: 40px;
+  }
+  .about-tag {
+    border: 1px solid var(--border); padding: 6px 14px;
+    font-size: 10px; letter-spacing: 2px; color: var(--muted);
+    text-transform: uppercase; border-radius: 2px;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .about-tag:hover { border-color: var(--acid); color: var(--acid); }
+
+  /* ─── CLIENTS LOGOS ─── */
+  #clients { text-align: center; padding: 80px 48px; max-width: 1400px; margin: auto; }
+  .clients-label { font-size: 10px; letter-spacing: 4px; color: var(--muted); text-transform: uppercase; margin-bottom: 48px; }
+  .clients-row { display: flex; justify-content: center; align-items: center; gap: 60px; flex-wrap: wrap; }
+  .client-logo {
+    font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
+    letter-spacing: 2px; color: rgba(255,255,255,0.15);
+    text-transform: uppercase; transition: color 0.3s;
+    cursor: default;
+  }
+  .client-logo:hover { color: rgba(255,255,255,0.6); }
+
+  /* ─── TESTIMONIALS ─── */
+  #testimonials { padding: 120px 48px; max-width: 1400px; margin: auto; }
+  .testi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .testi-card {
+    background: var(--dim); border: 1px solid var(--border);
+    padding: 40px; border-radius: 4px;
+    position: relative; overflow: hidden;
+    transition: transform 0.3s, border-color 0.3s;
+  }
+  .testi-card::before {
+    content: '"'; position: absolute; top: 20px; right: 30px;
+    font-family: 'Instrument Serif', serif; font-size: 120px;
+    color: rgba(200,255,0,0.05); line-height: 1;
+  }
+  .testi-card:hover { transform: translateY(-4px); border-color: rgba(200,255,0,0.2); }
+  .testi-text { font-size: 14px; line-height: 1.8; color: var(--white); margin-bottom: 32px; }
+  .testi-author { display: flex; align-items: center; gap: 12px; }
+  .testi-avatar {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--blue), var(--acid));
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 800;
+    color: var(--black);
+  }
+  .testi-name { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; }
+  .testi-role { font-size: 11px; color: var(--muted); }
+
+  /* ─── CTA ─── */
+  #cta {
+    background: var(--dim);
+    max-width: 100%; padding: 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .cta-inner {
+    max-width: 1400px; margin: auto;
+    padding: 120px 48px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 60px;
+  }
+  .cta-title {
+    font-family: 'Syne', sans-serif; font-size: clamp(36px,4vw,64px);
+    font-weight: 800; letter-spacing: -2px; line-height: 0.95;
+    flex: 1;
+  }
+  .cta-title .highlight {
+    background: linear-gradient(135deg, var(--acid), #80ff00);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    font-family: 'Instrument Serif', serif; font-style: italic;
+  }
+  .cta-right { flex-shrink: 0; }
+  .cta-sub { font-size: 13px; color: var(--muted); line-height: 1.8; max-width: 300px; margin-bottom: 32px; }
+
+  /* ─── FOOTER ─── */
+  footer {
+    max-width: 1400px; margin: auto;
+    padding: 80px 48px 40px;
+  }
+  .footer-top {
+    display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 60px;
+    padding-bottom: 60px; border-bottom: 1px solid var(--border);
+    margin-bottom: 40px;
+  }
+  .footer-brand .footer-logo {
+    font-family: 'Syne', sans-serif; font-weight: 800;
+    font-size: 20px; letter-spacing: -0.5px; color: var(--white);
+    margin-bottom: 16px; display: block; text-decoration: none;
+  }
+  .footer-brand .footer-logo span { color: var(--acid); }
+  .footer-brand p { font-size: 12px; line-height: 1.8; color: var(--muted); max-width: 280px; }
+  .footer-col h4 {
+    font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 700;
+    letter-spacing: 3px; text-transform: uppercase; color: var(--white);
+    margin-bottom: 24px;
+  }
+  .footer-col a {
+    display: block; color: var(--muted); text-decoration: none;
+    font-size: 12px; margin-bottom: 12px; transition: color 0.2s;
+  }
+  .footer-col a:hover { color: var(--acid); }
+  .footer-bottom {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: var(--muted);
+  }
+  .footer-bottom a { color: var(--muted); text-decoration: none; transition: color 0.2s; }
+  .footer-bottom a:hover { color: var(--acid); }
+  .status-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid rgba(200,255,0,0.3); padding: 4px 10px;
+    border-radius: 100px; font-size: 10px; color: var(--acid);
+  }
+  .status-badge .dot { width: 5px; height: 5px; background: var(--acid); border-radius: 50%; animation: pulse 2s infinite; }
+
+  /* ─── SCROLL REVEAL ─── */
+  .reveal {
+    opacity: 0; transform: translateY(40px);
+    transition: opacity 0.8s, transform 0.8s cubic-bezier(0.22,1,0.36,1);
+  }
+  .reveal.visible { opacity: 1; transform: none; }
+  .reveal-delay-1 { transition-delay: 0.1s; }
+  .reveal-delay-2 { transition-delay: 0.2s; }
+  .reveal-delay-3 { transition-delay: 0.3s; }
+
+  /* ─── EASTER EGG KONAMI FLASH ─── */
+  #konami-flash {
+    position: fixed; inset: 0; z-index: 9999;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(200,255,0,0.95); color: var(--black);
+    font-family: 'Syne', sans-serif; font-size: 48px; font-weight: 800;
+    pointer-events: none; opacity: 0;
+    flex-direction: column; gap: 16px;
+  }
+  #konami-flash p { font-size: 14px; font-family: 'DM Mono', monospace; font-weight: 400; }
+
+  /* ─── PARTICLE FIELD ─── */
+  #particle-canvas {
+    position: fixed; inset: 0; pointer-events: none;
+    z-index: 0; opacity: 0.4;
+  }
+
+  /* ─── TERMINAL EASTER EGG ─── */
+  #terminal {
+    position: fixed; bottom: 24px; right: 24px; z-index: 500;
+    background: rgba(5,5,8,0.95); border: 1px solid var(--border);
+    width: 400px; border-radius: 8px; overflow: hidden;
+    transform: translateY(120%); transition: transform 0.4s cubic-bezier(0.22,1,0.36,1);
+    backdrop-filter: blur(20px);
+    display: none;
+  }
+  #terminal.open { transform: translateY(0); display: block; }
+  .terminal-bar {
+    background: var(--dim); padding: 10px 16px;
+    display: flex; align-items: center; gap: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .t-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .t-dot.red { background: #FF5F57; }
+  .t-dot.yellow { background: #FFBD2E; }
+  .t-dot.green { background: #28C840; }
+  .terminal-bar span { font-size: 11px; color: var(--muted); margin-left: auto; letter-spacing: 2px; }
+  .terminal-body { padding: 16px; height: 200px; overflow-y: auto; font-size: 12px; }
+  .t-line { margin-bottom: 6px; line-height: 1.6; }
+  .t-prompt { color: var(--acid); }
+  .t-text { color: var(--white); }
+  .t-comment { color: var(--muted); }
+  .terminal-input { display: flex; align-items: center; gap: 8px; padding: 0 16px 16px; }
+  .terminal-input span { color: var(--acid); font-size: 12px; }
+  .terminal-input input {
+    background: none; border: none; outline: none;
+    color: var(--white); font-family: 'DM Mono', monospace;
+    font-size: 12px; flex: 1;
+  }
+
+  /* ─── SECRET MSG ─── */
+  .console-secret { display: none; }
+
+  @media (max-width: 900px) {
+    nav { padding: 20px 24px; }
+    #hero { padding: 100px 24px 60px; }
+    section { padding: 80px 24px; }
+    .services-grid { grid-template-columns: 1fr; }
+    #about { grid-template-columns: 1fr; gap: 60px; }
+    .process-steps { grid-template-columns: 1fr 1fr; }
+    .testi-grid { grid-template-columns: 1fr; }
+    .footer-top { grid-template-columns: 1fr 1fr; }
+    .cta-inner { flex-direction: column; }
+    .hero-stats { display: none; }
+    .nav-links { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- CURSOR -->
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<!-- NOISE -->
+<div id="noise"></div>
+
+<!-- KONAMI EASTER EGG -->
+<div id="konami-flash">
+  🧠 You found the axis of intelligence.
+  <p>↑ ↑ ↓ ↓ ← → ← → B A — the sentient have arrived</p>
+</div>
+
+<!-- PARTICLE CANVAS -->
+<canvas id="particle-canvas"></canvas>
+
+<!-- TERMINAL -->
+<div id="terminal">
+  <div class="terminal-bar">
+    <div class="t-dot red"></div>
+    <div class="t-dot yellow"></div>
+    <div class="t-dot green"></div>
+    <span>sentientaxis — terminal</span>
+  </div>
+  <div class="terminal-body" id="term-output">
+    <div class="t-line"><span class="t-prompt">axis@sentient:~$ </span><span class="t-text">init</span></div>
+    <div class="t-line"><span class="t-comment">// SentientAxis Intelligence Engine v4.2.1</span></div>
+    <div class="t-line"><span class="t-comment">// You found the terminal. Respect.</span></div>
+    <div class="t-line"><span class="t-prompt">axis@sentient:~$ </span><span class="t-text blink">_</span></div>
+  </div>
+  <div class="terminal-input">
+    <span>$</span>
+    <input type="text" id="term-input" placeholder="type help for commands..." autocomplete="off" spellcheck="false">
+  </div>
+</div>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="loader-logo" id="loader-logo"></div>
+  <div class="loader-bar-wrap"><div class="loader-bar"></div></div>
+  <span class="loader-count" id="loader-count">000</span>
+</div>
+
+<!-- NAV -->
+<nav id="nav">
+  <a href="#" class="nav-logo">Sentient<span>Axis</span></a>
+  <div class="nav-links">
+    <a href="#services">Services</a>
+    <a href="#process">Process</a>
+    <a href="#about">About</a>
+    <a href="#testimonials">Cases</a>
+    <a href="#cta" class="nav-cta">Get Started</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="grid-bg"></div>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <div class="hero-inner">
+    <div class="hero-tag">
+      <span class="dot"></span>
+      Now accepting clients — 2025
+    </div>
+
+    <h1 class="hero-h1">
+      <span class="line"><span>We build the</span></span>
+      <span class="line"><span><em class="accent">intelligence</em></span></span>
+      <span class="line"><span>that drives you.</span></span>
+    </h1>
+
+    <p class="hero-sub">
+      SentientAxis transforms ambitious businesses with AI systems, precision technology, and strategic digital infrastructure that performs at every scale.
+    </p>
+
+    <div class="hero-actions">
+      <a href="#cta" class="btn-primary">Start a Project</a>
+      <a href="#services" class="btn-ghost">View Services</a>
+    </div>
+  </div>
+
+  <div class="scroll-ind">
+    <div class="scroll-line"></div>
+    Scroll to explore
+  </div>
+
+  <div class="hero-stats">
+    <div class="stat">
+      <span class="stat-num" data-target="200">0</span>
+      <span class="stat-label">Projects Delivered</span>
+    </div>
+    <div class="stat">
+      <span class="stat-num" data-target="98">0</span>
+      <span class="stat-label">Client Retention %</span>
+    </div>
+    <div class="stat">
+      <span class="stat-num" data-target="12">0</span>
+      <span class="stat-label">Years of Expertise</span>
+    </div>
+  </div>
+</section>
+
+<!-- MARQUEE -->
+<div class="marquee-wrap">
+  <div class="marquee-track">
+    <span class="marquee-item">AI Strategy <span class="sep">×</span></span>
+    <span class="marquee-item">Machine Learning <span class="sep">×</span></span>
+    <span class="marquee-item">Business Automation <span class="sep">×</span></span>
+    <span class="marquee-item">Cloud Architecture <span class="sep">×</span></span>
+    <span class="marquee-item">Data Intelligence <span class="sep">×</span></span>
+    <span class="marquee-item">Product Engineering <span class="sep">×</span></span>
+    <span class="marquee-item">AI Strategy <span class="sep">×</span></span>
+    <span class="marquee-item">Machine Learning <span class="sep">×</span></span>
+    <span class="marquee-item">Business Automation <span class="sep">×</span></span>
+    <span class="marquee-item">Cloud Architecture <span class="sep">×</span></span>
+    <span class="marquee-item">Data Intelligence <span class="sep">×</span></span>
+    <span class="marquee-item">Product Engineering <span class="sep">×</span></span>
+  </div>
+</div>
+
+<!-- SERVICES -->
+<section id="services">
+  <div class="section-label">What we do</div>
+  <h2 class="section-title reveal">Services built for<br>the intelligent era.</h2>
+
+  <div class="services-grid">
+    <div class="service-card reveal reveal-delay-1">
+      <div class="service-num">01</div>
+      <div class="service-icon">
+        <svg viewBox="0 0 48 48" fill="none">
+          <circle cx="24" cy="24" r="8" stroke="#C8FF00" stroke-width="1.5"/>
+          <circle cx="24" cy="24" r="16" stroke="rgba(200,255,0,0.3)" stroke-width="1" stroke-dasharray="4 3"/>
+          <circle cx="24" cy="8" r="3" fill="#C8FF00"/>
+          <circle cx="40" cy="24" r="3" fill="#C8FF00"/>
+          <circle cx="24" cy="40" r="3" fill="rgba(200,255,0,0.4)"/>
+          <circle cx="8" cy="24" r="3" fill="rgba(200,255,0,0.4)"/>
+        </svg>
+      </div>
+      <div class="service-title">AI Strategy & Consulting</div>
+      <div class="service-desc">We map the full AI roadmap for your business — from opportunity audit to implementation frameworks that deliver measurable ROI from day one.</div>
+      <a href="#" class="service-arrow">Explore →</a>
+    </div>
+
+    <div class="service-card reveal reveal-delay-2">
+      <div class="service-num">02</div>
+      <div class="service-icon">
+        <svg viewBox="0 0 48 48" fill="none">
+          <rect x="4" y="12" width="16" height="12" rx="2" stroke="#C8FF00" stroke-width="1.5"/>
+          <rect x="28" y="8" width="16" height="12" rx="2" stroke="rgba(200,255,0,0.5)" stroke-width="1.5"/>
+          <rect x="16" y="30" width="16" height="12" rx="2" stroke="rgba(200,255,0,0.7)" stroke-width="1.5"/>
+          <line x1="20" y1="18" x2="28" y2="14" stroke="#C8FF00" stroke-width="1"/>
+          <line x1="24" y1="30" x2="24" y2="24" stroke="#C8FF00" stroke-width="1"/>
+          <line x1="36" y1="20" x2="30" y2="30" stroke="#C8FF00" stroke-width="1"/>
+        </svg>
+      </div>
+      <div class="service-title">Machine Learning Systems</div>
+      <div class="service-desc">Custom ML pipelines, model training, fine-tuning, and deployment at scale. We build models that learn, adapt, and outperform.</div>
+      <a href="#" class="service-arrow">Explore →</a>
+    </div>
+
+    <div class="service-card reveal reveal-delay-3">
+      <div class="service-num">03</div>
+      <div class="service-icon">
+        <svg viewBox="0 0 48 48" fill="none">
+          <path d="M8 24 Q24 8 40 24 Q24 40 8 24Z" stroke="#C8FF00" stroke-width="1.5" fill="none"/>
+          <circle cx="24" cy="24" r="4" fill="#C8FF00"/>
+          <line x1="8" y1="24" x2="40" y2="24" stroke="rgba(200,255,0,0.3)" stroke-width="1"/>
+          <line x1="24" y1="8" x2="24" y2="40" stroke="rgba(200,255,0,0.3)" stroke-width="1"/>
+        </svg>
+      </div>
+      <div class="service-title">Business Automation</div>
+      <div class="service-desc">Eliminate friction, compress workflows, and scale operations without headcount. Intelligent automation that compounds over time.</div>
+      <a href="#" class="service-arrow">Explore →</a>
+    </div>
+
+    <div class="service-card reveal reveal-delay-1">
+      <div class="service-num">04</div>
+      <div class="service-icon">
+        <svg viewBox="0 0 48 48" fill="none">
+          <rect x="6" y="6" width="14" height="14" stroke="#C8FF00" stroke-width="1.5" rx="1"/>
+          <rect x="28" y="6" width="14" height="14" stroke="rgba(200,255,0,0.5)" stroke-width="1.5" rx="1"/>
+          <rect x="6" y="28" width="14" height="14" stroke="rgba(200,255,0,0.5)" stroke-width="1.5" rx="1"/>
+          <rect x="28" y="28" width="14" height="14" stroke="rgba(200,255,0,0.7)" stroke-width="1.5" rx="1"/>
+        </svg>
+      </div>
+      <div class="service-title">Cloud & Infrastructure</div>
+      <div class="service-desc">Resilient, scalable cloud architecture designed for AI workloads. We architect systems that grow with you and never let you down.</div>
+      <a href="#" class="service-arrow">Explore →</a>
+    </div>
+
+    <div class="service-card reveal reveal-delay-2">
+      <div class="service-num">05</div>
+      <div class="service-icon">
+        <svg viewBox="0 0 48 48" fill="none">
+          <polyline points="6,36 16,20 24,28 32,12 42,18" stroke="#C8FF00" stroke-width="1.5" fill="none" stroke-linejoin="round"/>
+          <circle cx="42" cy="18" r="3" fill="#C8FF00"/>
+          <circle cx="6" cy="36" r="3" fill="rgba(200,255,0,0.4)"/>
+        </svg>
+      </div>
+      <div class="service-title">Data Intelligence</div>
+      <div class="service-desc">Transform raw data into strategic assets. We build analytics systems that surface insights no human analyst could find alone.</div>
+      <a href="#" class="service-arrow">Explore →</a>
+    </div>
+
+    <div class="service-card reveal reveal-delay-3">
+      <div class="service-num">06</div>
+      <div class="service-icon">
+        <svg viewBox="0 0 48 48" fill="none">
+          <rect x="10" y="10" width="28" height="28" rx="4" stroke="#C8FF00" stroke-width="1.5"/>
+          <line x1="10" y1="20" x2="38" y2="20" stroke="rgba(200,255,0,0.4)" stroke-width="1"/>
+          <circle cx="16" cy="15" r="2" fill="rgba(200,255,0,0.4)"/>
+          <circle cx="22" cy="15" r="2" fill="rgba(200,255,0,0.4)"/>
+          <rect x="16" y="26" width="16" height="6" rx="1" stroke="#C8FF00" stroke-width="1"/>
+        </svg>
+      </div>
+      <div class="service-title">Product Engineering</div>
+      <div class="service-desc">Full-stack AI-native product development. From concept to production, we build software that defines categories.</div>
+      <a href="#" class="service-arrow">Explore →</a>
+    </div>
+  </div>
+</section>
+
+<!-- PROCESS -->
+<div id="process">
+  <div class="inner">
+    <div class="section-label">How we work</div>
+    <h2 class="section-title reveal">Precision process.<br>Relentless execution.</h2>
+    <div class="process-steps">
+      <div class="process-step reveal reveal-delay-1">
+        <div class="step-num">01</div>
+        <div class="step-bar"></div>
+        <div class="step-title">Discover</div>
+        <div class="step-desc">Deep-dive into your business model, technical landscape, and competitive dynamics. We ask the uncomfortable questions.</div>
+      </div>
+      <div class="process-step reveal reveal-delay-2">
+        <div class="step-num">02</div>
+        <div class="step-bar"></div>
+        <div class="step-title">Architect</div>
+        <div class="step-desc">We design the full system architecture — AI models, data pipelines, infrastructure, and integration layers.</div>
+      </div>
+      <div class="process-step reveal reveal-delay-3">
+        <div class="step-num">03</div>
+        <div class="step-bar"></div>
+        <div class="step-title">Build</div>
+        <div class="step-desc">Iterative, test-driven development with continuous client feedback. We move fast without breaking things that matter.</div>
+      </div>
+      <div class="process-step reveal" style="transition-delay:0.4s">
+        <div class="step-num">04</div>
+        <div class="step-bar"></div>
+        <div class="step-title">Scale</div>
+        <div class="step-desc">Deploy, monitor, optimize. We stay close to the system so you can focus on what you do best — growing.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ABOUT -->
+<section id="about">
+  <div class="about-visual">
+    <canvas id="neural-canvas"></canvas>
+  </div>
+  <div class="about-text">
+    <div class="section-label reveal">Who we are</div>
+    <h2 class="section-title reveal">Built by engineers.<br>Driven by <em style="font-family:'Instrument Serif',serif; font-style:italic; color:var(--acid)">outcomes</em>.</h2>
+    <p class="about-para reveal">
+      SentientAxis was founded on a single belief: <strong>intelligence should be the infrastructure of every serious business.</strong> We're not consultants with slide decks — we're builders who stay until it works.
+    </p>
+    <p class="about-para reveal">
+      Our team of AI researchers, systems architects, and product engineers have worked with <strong>startups, scale-ups, and Fortune 500s</strong> across finance, logistics, healthcare, and beyond.
+    </p>
+    <div class="about-tags reveal">
+      <span class="about-tag">AI-Native</span>
+      <span class="about-tag">Data-First</span>
+      <span class="about-tag">Full-Stack</span>
+      <span class="about-tag">Outcome-Driven</span>
+      <span class="about-tag">Research-Backed</span>
+      <span class="about-tag">Scalable Systems</span>
+    </div>
+  </div>
+</section>
+
+<!-- CLIENTS -->
+<div id="clients">
+  <p class="clients-label">Trusted by teams at</p>
+  <div class="clients-row">
+    <span class="client-logo">Nexora</span>
+    <span class="client-logo">Meridian AI</span>
+    <span class="client-logo">Vaelum</span>
+    <span class="client-logo">Arctis Labs</span>
+    <span class="client-logo">Korova Corp</span>
+    <span class="client-logo">Prisme</span>
+  </div>
+</div>
+
+<!-- TESTIMONIALS -->
+<section id="testimonials">
+  <div class="section-label">What clients say</div>
+  <h2 class="section-title reveal">Results that<br>speak first.</h2>
+  <div class="testi-grid">
+    <div class="testi-card reveal reveal-delay-1">
+      <p class="testi-text">"SentientAxis didn't just build us an AI system — they rebuilt how we think about our business. Three months in, we cut ops costs by 40% and our team finally has time to do real work."</p>
+      <div class="testi-author">
+        <div class="testi-avatar">JK</div>
+        <div>
+          <div class="testi-name">James Kosta</div>
+          <div class="testi-role">CEO, Nexora Logistics</div>
+        </div>
+      </div>
+    </div>
+    <div class="testi-card reveal reveal-delay-2">
+      <p class="testi-text">"The data intelligence platform they built surfaces things our analysts were missing for years. It's not just faster — it's a genuinely different kind of insight."</p>
+      <div class="testi-author">
+        <div class="testi-avatar">SL</div>
+        <div>
+          <div class="testi-name">Sophie Laurent</div>
+          <div class="testi-role">CTO, Meridian AI</div>
+        </div>
+      </div>
+    </div>
+    <div class="testi-card reveal reveal-delay-3">
+      <p class="testi-text">"Most agencies over-promise. SentientAxis under-promised and delivered something that genuinely changed our competitive position. They are the real deal."</p>
+      <div class="testi-author">
+        <div class="testi-avatar">RH</div>
+        <div>
+          <div class="testi-name">Ren Hashimoto</div>
+          <div class="testi-role">VP Product, Vaelum</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<div id="cta">
+  <div class="cta-inner">
+    <h2 class="cta-title reveal">
+      Ready to build with<br>
+      <span class="highlight">true intelligence?</span>
+    </h2>
+    <div class="cta-right reveal">
+      <p class="cta-sub">Let's talk about what you're building. First conversation is always free — no pitch, no pressure.</p>
+      <a href="mailto:hello@sentientaxis.com" class="btn-primary" style="display:inline-block">hello@sentientaxis.com</a>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-top">
+    <div class="footer-brand">
+      <a href="#" class="footer-logo">Sentient<span>Axis</span></a>
+      <p>Intelligence infrastructure for businesses that intend to win. AI strategy, ML systems, and product engineering from first principles.</p>
+      <br>
+      <span class="status-badge"><span class="dot"></span> Systems operational</span>
+    </div>
+    <div class="footer-col">
+      <h4>Services</h4>
+      <a href="#">AI Strategy</a>
+      <a href="#">ML Systems</a>
+      <a href="#">Automation</a>
+      <a href="#">Cloud Infra</a>
+      <a href="#">Data Intelligence</a>
+    </div>
+    <div class="footer-col">
+      <h4>Company</h4>
+      <a href="#">About</a>
+      <a href="#">Case Studies</a>
+      <a href="#">Blog</a>
+      <a href="#">Careers</a>
+      <a href="#">Press</a>
+    </div>
+    <div class="footer-col">
+      <h4>Connect</h4>
+      <a href="#">LinkedIn</a>
+      <a href="#">Twitter/X</a>
+      <a href="#">GitHub</a>
+      <a href="#">hello@sentientaxis.com</a>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2025 SentientAxis. All rights reserved.</span>
+    <span>sentientaxis.com</span>
+    <span><a href="#">Privacy</a> · <a href="#">Terms</a></span>
+  </div>
+</footer>
+
+<script>
+// ─── CURSOR ───
+const cursor = document.getElementById('cursor');
+const ring = document.getElementById('cursor-ring');
+let mx = 0, my = 0, rx = 0, ry = 0;
+document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
+function animCursor() {
+  cursor.style.left = mx + 'px'; cursor.style.top = my + 'px';
+  rx += (mx - rx) * 0.12; ry += (my - ry) * 0.12;
+  ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
+  requestAnimationFrame(animCursor);
+}
+animCursor();
+
+// ─── LOADER ───
+const loaderLogo = document.getElementById('loader-logo');
+const word = 'SentientAxis';
+word.split('').forEach((c, i) => {
+  const el = document.createElement('span');
+  el.className = 'loader-char';
+  el.textContent = c;
+  el.style.animationDelay = (0.05 * i) + 's';
+  if (i === 8) el.style.color = '#C8FF00';
+  loaderLogo.appendChild(el);
+});
+
+const countEl = document.getElementById('loader-count');
+let count = 0;
+const countInter = setInterval(() => {
+  count = Math.min(count + Math.floor(Math.random() * 8) + 2, 100);
+  countEl.textContent = String(count).padStart(3, '0');
+  if (count >= 100) clearInterval(countInter);
+}, 40);
+
+setTimeout(() => {
+  document.getElementById('loader').classList.add('done');
+  startParticles();
+  startNeuralCanvas();
+  animateCounters();
+}, 2600);
+
+// ─── NAV SCROLL ───
+const nav = document.getElementById('nav');
+window.addEventListener('scroll', () => {
+  nav.classList.toggle('scrolled', window.scrollY > 50);
+});
+
+// ─── SCROLL REVEAL ───
+const revealEls = document.querySelectorAll('.reveal');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+      if (e.target.closest('.process-step')) e.target.classList.add('visible');
+    }
+  });
+}, { threshold: 0.15 });
+revealEls.forEach(el => observer.observe(el));
+
+// Also handle process step bars
+const stepObs = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.3 });
+document.querySelectorAll('.process-step').forEach(el => stepObs.observe(el));
+
+// ─── ANIMATED COUNTERS ───
+function animateCounters() {
+  document.querySelectorAll('[data-target]').forEach(el => {
+    const target = parseInt(el.dataset.target);
+    let cur = 0;
+    const step = target / 60;
+    const iv = setInterval(() => {
+      cur = Math.min(cur + step, target);
+      el.textContent = Math.floor(cur) + (el.dataset.target === '98' ? '%' : '+');
+      if (cur >= target) clearInterval(iv);
+    }, 30);
+  });
+}
+
+// ─── PARTICLE FIELD ───
+function startParticles() {
+  const canvas = document.getElementById('particle-canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+  window.addEventListener('resize', () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; });
+
+  const particles = Array.from({length: 80}, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    vx: (Math.random() - 0.5) * 0.3,
+    vy: (Math.random() - 0.5) * 0.3,
+    size: Math.random() * 1.5 + 0.5,
+    opacity: Math.random() * 0.5 + 0.1
+  }));
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0) p.x = canvas.width; if (p.x > canvas.width) p.x = 0;
+      if (p.y < 0) p.y = canvas.height; if (p.y > canvas.height) p.y = 0;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(200,255,0,${p.opacity})`;
+      ctx.fill();
+    });
+    // connect nearby
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const dist = Math.sqrt(dx*dx+dy*dy);
+        if (dist < 120) {
+          ctx.beginPath();
+          ctx.strokeStyle = `rgba(200,255,0,${0.07 * (1 - dist/120)})`;
+          ctx.lineWidth = 0.5;
+          ctx.moveTo(particles[i].x, particles[i].y);
+          ctx.lineTo(particles[j].x, particles[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+// ─── NEURAL CANVAS (about section) ───
+function startNeuralCanvas() {
+  const canvas = document.getElementById('neural-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth || 400;
+  const H = canvas.offsetHeight || 500;
+  canvas.width = W; canvas.height = H;
+
+  const nodes = [];
+  const layers = [3, 5, 5, 4, 2];
+  let xStep = W / (layers.length + 1);
+  layers.forEach((count, li) => {
+    let x = xStep * (li + 1);
+    let yStep = H / (count + 1);
+    for (let ni = 0; ni < count; ni++) {
+      nodes.push({ x, y: yStep * (ni + 1), layer: li, active: Math.random() });
+    }
+  });
+
+  let t = 0;
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    t += 0.02;
+
+    // Draw connections
+    nodes.forEach(a => {
+      nodes.forEach(b => {
+        if (b.layer === a.layer + 1) {
+          const pulse = (Math.sin(t + a.x * 0.01 + a.y * 0.01) + 1) / 2;
+          ctx.beginPath();
+          ctx.strokeStyle = `rgba(200,255,0,${0.05 + pulse * 0.08})`;
+          ctx.lineWidth = 0.5 + pulse * 0.5;
+          ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      });
+    });
+
+    // Draw nodes
+    nodes.forEach(n => {
+      const pulse = (Math.sin(t * 1.5 + n.x * 0.02 + n.y * 0.02) + 1) / 2;
+      n.active = 0.3 + pulse * 0.7;
+
+      // glow
+      const grd = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, 16 + pulse * 8);
+      grd.addColorStop(0, `rgba(200,255,0,${n.active * 0.3})`);
+      grd.addColorStop(1, 'transparent');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 16 + pulse * 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // core
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 4 + pulse * 2, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(200,255,0,${n.active})`;
+      ctx.fill();
+
+      // ring
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 8, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(200,255,0,${n.active * 0.5})`;
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
+    });
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+// ─── KONAMI CODE EASTER EGG ───
+const konami = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+let kIdx = 0;
+document.addEventListener('keydown', e => {
+  if (e.key === konami[kIdx]) {
+    kIdx++;
+    if (kIdx === konami.length) {
+      const flash = document.getElementById('konami-flash');
+      flash.style.opacity = '1';
+      setTimeout(() => { flash.style.opacity = '0'; flash.style.transition = 'opacity 1s'; }, 2500);
+      kIdx = 0;
+    }
+  } else kIdx = 0;
+
+  // Secret terminal: press ` (backtick)
+  if (e.key === '`') {
+    const term = document.getElementById('terminal');
+    if (term.classList.contains('open')) {
+      term.classList.remove('open');
+      setTimeout(() => term.style.display = 'none', 400);
+    } else {
+      term.style.display = 'block';
+      requestAnimationFrame(() => term.classList.add('open'));
+      document.getElementById('term-input').focus();
+    }
+  }
+});
+
+// ─── TERMINAL COMMANDS ───
+const termOutput = document.getElementById('term-output');
+const termInput = document.getElementById('term-input');
+const commands = {
+  help: `Available: <span class="t-prompt">about</span>, <span class="t-prompt">services</span>, <span class="t-prompt">contact</span>, <span class="t-prompt">ping</span>, <span class="t-prompt">secret</span>, <span class="t-prompt">clear</span>`,
+  about: `<span class="t-comment">// SentientAxis — Intelligence infrastructure since 2013</span><br><span class="t-comment">// Team of 40+ engineers, researchers, operators.</span>`,
+  services: `<span class="t-comment">// AI Strategy · ML Systems · Automation · Cloud · Data · Product</span>`,
+  contact: `<span class="t-comment">// hello@sentientaxis.com</span><br><span class="t-comment">// Offices: London · NYC · Berlin · Singapore</span>`,
+  ping: `<span style="color:#C8FF00">PONG</span> — 4ms latency. Axis is sentient and responding.`,
+  secret: `<span style="color:#C8FF00">// You're not supposed to be here... but we appreciate the curiosity.</span><br><span class="t-comment">// The network sees all. Welcome, operator.</span>`,
+  clear: '__clear__',
+  ls: `<span class="t-comment">intelligence/  systems/  clients/  void/</span>`,
+};
+
+termInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const val = termInput.value.trim().toLowerCase();
+    addTermLine(`<span class="t-prompt">axis@sentient:~$ </span><span class="t-text">${val}</span>`);
+    if (commands[val]) {
+      if (commands[val] === '__clear__') { termOutput.innerHTML = ''; }
+      else addTermLine(commands[val]);
+    } else if (val) {
+      addTermLine(`<span class="t-comment">command not found: ${val}. type 'help'</span>`);
+    }
+    addTermLine(`<span class="t-prompt">axis@sentient:~$ </span><span class="t-text">_</span>`);
+    termInput.value = '';
+    termOutput.scrollTop = termOutput.scrollHeight;
+  }
+});
+function addTermLine(html) {
+  const div = document.createElement('div');
+  div.className = 't-line';
+  div.innerHTML = html;
+  // Remove last prompt line before adding new
+  const lines = termOutput.querySelectorAll('.t-line');
+  const last = lines[lines.length - 1];
+  if (last && last.innerHTML.includes('_</span>')) last.remove();
+  termOutput.appendChild(div);
+}
+
+// ─── CONSOLE EASTER EGG ───
+console.log('%c SentientAxis ', 'background: #C8FF00; color: #050508; font-size: 24px; font-family: monospace; font-weight: bold; padding: 8px 16px;');
+console.log('%c You\'re looking in the right places. We might be hiring. ', 'color: #C8FF00; font-size: 13px; font-family: monospace;');
+console.log('%c hello@sentientaxis.com ', 'color: #5A5A6E; font-size: 11px; font-family: monospace;');
+console.log('%c ↑↑↓↓←→←→BA for a surprise ', 'color: #5A5A6E; font-size: 10px; font-family: monospace;');
+console.log('%c ` to open terminal ', 'color: #5A5A6E; font-size: 10px; font-family: monospace;');
+
+// ─── MAGNETIC BUTTONS ───
+document.querySelectorAll('.btn-primary, .btn-ghost, .nav-cta').forEach(btn => {
+  btn.addEventListener('mousemove', e => {
+    const rect = btn.getBoundingClientRect();
+    const dx = e.clientX - rect.left - rect.width/2;
+    const dy = e.clientY - rect.top - rect.height/2;
+    btn.style.transform = `translate(${dx * 0.15}px, ${dy * 0.25}px)`;
+  });
+  btn.addEventListener('mouseleave', () => {
+    btn.style.transform = '';
+  });
+});
+
+// ─── TITLE EASTER EGG (tab hidden) ───
+document.addEventListener('visibilitychange', () => {
+  document.title = document.hidden ? '— come back, axis awaits.' : 'SentientAxis — Intelligence at the Core';
+});
+
+// ─── HOVER GLOW ON SERVICE CARDS ───
+document.querySelectorAll('.service-card').forEach(card => {
+  card.addEventListener('mousemove', e => {
+    const rect = card.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    card.style.setProperty('--mx', x + '%');
+    card.style.setProperty('--my', y + '%');
+    card.style.background = `radial-gradient(circle at ${x}% ${y}%, rgba(200,255,0,0.04), var(--dim) 60%)`;
+  });
+  card.addEventListener('mouseleave', () => {
+    card.style.background = '';
+  });
+});
+</script>
+</body>
+</html>
